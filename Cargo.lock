@@ -4111,7 +4111,9 @@ version = "1.5.13"
 dependencies = [
  "bytemuck",
  "getrandom 0.4.3",
+ "icu_properties",
  "parley",
+ "skrifa 0.49.0",
  "unicode-segmentation",
  "vello",
  "vivid_audio",
@@ -4229,7 +4231,6 @@ dependencies = [
  "serde_json",
  "sha2",
  "signal-hook",
- "skrifa 0.49.0",
  "smallvec",
  "tempfile",
  "toml",
