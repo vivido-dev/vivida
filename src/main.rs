@@ -3699,7 +3699,7 @@ impl Shell {
                 options.terminal_options = self.terminal_options.clone();
                 options.terminal_options.working_directory = Some(self.active_pane_cwd());
                 if let Some(program) = &program {
-                    options.terminal_options.set_command(program);
+                    program.apply_to(&mut options.terminal_options);
                 }
                 self.create_tab_with_options(ShellLoop::Winit(event_loop), Some(options));
             }
