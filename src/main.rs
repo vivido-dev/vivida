@@ -3842,59 +3842,34 @@ impl Shell {
     }
 
     fn handle_name_editor_key(&mut self, event: &winit::event::KeyEvent) -> bool {
-        if self.name_editor.is_none() || event.state != ElementState::Pressed {
+        if event.state != ElementState::Pressed {
             return false;
         }
+        let Some(editor) = &mut self.name_editor else {
+            return false;
+        };
         match &event.logical_key {
             Key::Named(NamedKey::Enter) => self.commit_name_editor(),
             Key::Named(NamedKey::Escape) => self.close_name_editor(),
-            Key::Named(NamedKey::Backspace) => {
-                if let Some(editor) = &mut self.name_editor {
-                    editor.backspace();
-                }
-            }
-            Key::Named(NamedKey::Delete) => {
-                if let Some(editor) = &mut self.name_editor {
-                    editor.delete();
-                }
-            }
-            Key::Named(NamedKey::ArrowLeft) => {
-                if let Some(editor) = &mut self.name_editor {
-                    editor.move_left();
-                }
-            }
-            Key::Named(NamedKey::ArrowRight) => {
-                if let Some(editor) = &mut self.name_editor {
-                    editor.move_right();
-                }
-            }
+            Key::Named(NamedKey::Backspace) => editor.backspace(),
+            Key::Named(NamedKey::Delete) => editor.delete(),
+            Key::Named(NamedKey::ArrowLeft) => editor.move_left(),
+            Key::Named(NamedKey::ArrowRight) => editor.move_right(),
             Key::Named(NamedKey::Home) => {
-                let editor = self.name_editor.as_mut().unwrap();
                 editor.select_all = false;
                 editor.cursor = 0;
             }
             Key::Named(NamedKey::End) => {
-                let editor = self.name_editor.as_mut().unwrap();
                 editor.select_all = false;
                 editor.cursor = editor.text.len();
             }
-            Key::Named(NamedKey::Space) => {
-                if let Some(editor) = &mut self.name_editor {
-                    editor.insert(" ");
-                }
-            }
+            Key::Named(NamedKey::Space) => editor.insert(" "),
             Key::Character(text)
                 if shell_modifier_pressed(self.modifiers) && text.eq_ignore_ascii_case("a") =>
             {
-                if let Some(editor) = &mut self.name_editor {
-                    editor.select_all = true;
-                }
+                editor.select_all = true;
             }
-            Key::Character(text) if !shell_modifier_pressed(self.modifiers) => {
-                if let Some(editor) = &mut self.name_editor {
-                    editor.insert(text);
-                }
-            }
+            Key::Character(text) if !shell_modifier_pressed(self.modifiers) => editor.insert(text),
             _ => return true,
         }
         self.request_chrome_redraw();
