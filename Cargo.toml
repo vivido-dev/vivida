@@ -83,12 +83,19 @@ windows-sys = { version = "0.61", features = [
 [dev-dependencies]
 tempfile = "3"
 
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+vivido = { version = "0.5.6", path = "../vivido", features = ["test-util"] }
+
 [[test]]
 name = "macos_cursor"
 harness = false
 
 [[test]]
 name = "macos_pane_geometry"
+harness = false
+
+[[test]]
+name = "macos_update"
 harness = false
 
 [target.'cfg(windows)'.build-dependencies]

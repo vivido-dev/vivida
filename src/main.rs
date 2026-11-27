@@ -1424,9 +1424,8 @@ impl Shell {
             .and_then(|tab| tab.focused_window_id());
         if let Some(window_id) = window_id.and_then(|id| self.processor.window(id).map(|_| id))
             && self.confirm_closing(&[window_id], "Close this pane?", "this pane", "Close")
-            && let Some(pane) = self.processor.window(window_id)
         {
-            let _ = pane.signal_process_group(pane_close_signal());
+            let _ = self.request_close_panes(&[window_id]);
         }
     }
 
@@ -1513,11 +1512,8 @@ impl Shell {
             .filter_map(|(window_id, key)| (key.workspace_id == workspace_id).then_some(*window_id))
             .collect::<Vec<_>>();
         for window_id in pane_ids {
-            if let Some(pane) = self.processor.window_mut(window_id) {
-                pane.set_automation_visible(false);
-                if let Err(error) = pane.signal_process_group(pane_close_signal()) {
-                    eprintln!("failed to close pane {window_id:?}: {error:?}");
-                }
+            if let Err(error) = self.request_close_panes(&[window_id]) {
+                eprintln!("failed to close pane {window_id:?}: {error:?}");
             }
         }
         self.after_topology_change(handle);
@@ -1575,9 +1571,7 @@ impl Shell {
         };
         let tab_id = tab.id;
         let Some(pane_id) = tab.split(axis, window_id) else {
-            if let Some(pane) = self.processor.window(window_id) {
-                let _ = pane.signal_process_group(pane_close_signal());
-            }
+            let _ = self.request_close_panes(&[window_id]);
             return;
         };
         self.pane_index.insert(
@@ -1783,13 +1777,10 @@ impl Shell {
                 vivido::host::IpcError::new("window_not_found", "target pane not found")
             })?;
             pane.set_automation_visible(false);
-            pane.signal_process_group(pane_close_signal())
-                .map_err(|error| {
-                    vivido::host::IpcError::new(
-                        "invalid_state",
-                        format!("failed to close pane: {error:?}"),
-                    )
-                })?;
+            // The foreground job can exit back to an interactive shell. Close the terminal
+            // itself as well, including a pane with a hold policy or an already-exited child.
+            let _ = pane.signal_process_group(pane_close_signal());
+            pane.request_close();
         }
         Ok(())
     }
@@ -3967,7 +3958,15 @@ impl Shell {
         match item {
             SettingsMenuItem::Settings => self.open_config_in_editor(event_loop),
             SettingsMenuItem::Shortcuts => self.open_info_panel(false),
-            SettingsMenuItem::CheckForUpdates => request_update_check(&self.event_sink),
+            SettingsMenuItem::CheckForUpdates => {
+                if let Some(window) = self
+                    .active_workspace()
+                    .and_then(Workspace::active_tab)
+                    .and_then(|tab| tab.focused_window_id())
+                {
+                    request_update_check(&self.event_sink, window);
+                }
+            }
             SettingsMenuItem::Documentation => platform::open_url(DOCUMENTATION_URL),
             #[cfg(any(windows, target_os = "linux"))]
             SettingsMenuItem::About => self.open_info_panel(true),
@@ -5358,10 +5357,10 @@ fn resize_cursor(direction: ResizeDirection) -> CursorIcon {
     }
 }
 
-fn request_update_check(event_sink: &EventSink) {
+fn request_update_check(event_sink: &EventSink, window: WindowId) {
     let _ = event_sink.send_event(Event::new(
         EventType::Update(UpdateEvent::CheckRequested),
-        None,
+        window,
     ));
 }
 
@@ -6481,7 +6480,7 @@ mod tests {
     fn check_for_updates_settings_item_emits_a_manual_request() {
         let (event_sink, receiver) = EventSink::headless();
 
-        request_update_check(&event_sink);
+        request_update_check(&event_sink, WindowId::dummy());
 
         assert!(matches!(
             receiver.recv().unwrap().payload(),
